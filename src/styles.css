@@ -827,7 +827,7 @@ p {
 
 .carousel-controls {
   display: grid;
-  grid-template-columns: auto auto 1fr auto;
+  grid-template-columns: auto 1fr auto;
   gap: 8px;
   align-items: center;
   padding: 14px;

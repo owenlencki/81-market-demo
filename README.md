@@ -126,12 +126,10 @@ deployed while preparing this folder.
 - `/reviews/` contains the verified Google excerpts and exact Google review
   destination.
 - Every page remains `noindex, nofollow, noarchive, nosnippet`.
-- Review autoplay treats ordinary keyboard focus, Previous/Next/arrow/Home/End,
-  and swipe as a persistent user Pause intent; leaving focus never changes that
-  paused intent back to playing.
-  A pointer-down marker keeps focus-before-click from reversing the visible
-  Pause/Play action. Deliberate Play changes user intent to playing, while focus
-  and hover remain transient rotation gates until the interaction leaves.
+- Reviews advance automatically only while their section is at least 55% visible
+  and the document is active. Hover pauses movement until the pointer leaves.
+  Keyboard focus, Previous/Next/arrow/Home/End, and swipe stop automatic movement
+  for the rest of the page visit; the compact UI keeps only arrows and a counter.
 - There is no analytics, live-submission form, authentication, database, or
   hosting-specific application runtime.
 - The exterior hero remains locally stored and fully documented in

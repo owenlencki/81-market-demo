@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -7,17 +7,12 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import {
-  intentAfterCarouselFocus,
-  toggledAutoplayIntent,
-  type AutoplayIntent,
-} from "../carouselAutoplay";
 import { reviews } from "../data";
 import { ReviewCard } from "./ReviewCard";
 
 export function ReviewCarousel() {
   const [active, setActive] = useState(0);
-  const [autoplayIntent, setAutoplayIntent] = useState<AutoplayIntent>("playing");
+  const [autoplayStopped, setAutoplayStopped] = useState(false);
   const [hoverPaused, setHoverPaused] = useState(false);
   const [focusPaused, setFocusPaused] = useState(false);
   const [carouselInteractive, setCarouselInteractive] = useState(false);
@@ -29,13 +24,11 @@ export function ReviewCarousel() {
   const [dragOffset, setDragOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
   const carouselRef = useRef<HTMLDivElement>(null);
-  const autoplayControlRef = useRef<HTMLButtonElement>(null);
-  const autoplayPointerDown = useRef(false);
   const dragStart = useRef<{ x: number; y: number; pointerId: number } | null>(null);
 
   const temporarilyPaused = hoverPaused || focusPaused || dragging;
   const isRotating =
-    autoplayIntent === "playing" &&
+    !autoplayStopped &&
     !temporarilyPaused &&
     carouselInteractive &&
     reviewSectionVisible &&
@@ -43,77 +36,30 @@ export function ReviewCarousel() {
 
   const goToFromUser = (next: number) => {
     const normalized = (next + reviews.length) % reviews.length;
-    setAutoplayIntent("paused");
+    setAutoplayStopped(true);
     setActive(normalized);
     setManualAnnouncement(`Review ${normalized + 1} of ${reviews.length}`);
   };
 
-  const toggleAutoplay = () => {
-    autoplayPointerDown.current = false;
-    setAutoplayIntent(toggledAutoplayIntent);
-  };
-
-  const onCarouselFocus = (event: FocusEvent<HTMLDivElement>) => {
+  const onCarouselFocus = () => {
     setFocusPaused(true);
-    const focusTarget = event.target as EventTarget;
-    const rotationControlPointerFocus =
-      autoplayPointerDown.current && focusTarget === autoplayControlRef.current;
-    setAutoplayIntent((current) =>
-      intentAfterCarouselFocus(current, rotationControlPointerFocus),
-    );
+    setAutoplayStopped(true);
   };
 
   const onFocusLeave = (event: FocusEvent<HTMLDivElement>) => {
     const nextTarget = event.relatedTarget as Node | null;
     if (!nextTarget || !event.currentTarget.contains(nextTarget)) {
       setFocusPaused(false);
-      autoplayPointerDown.current = false;
     }
-  };
-
-  const onAutoplayPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
-    if (event.pointerType === "mouse" && event.button !== 0) return;
-    autoplayPointerDown.current = true;
-  };
-
-  const onAutoplayPointerCancel = () => {
-    autoplayPointerDown.current = false;
-    if (document.activeElement === autoplayControlRef.current) {
-      setAutoplayIntent("paused");
-    }
-  };
-
-  const onAutoplayKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.repeat) return;
-    if (event.key === "Enter") {
-      event.preventDefault();
-      toggleAutoplay();
-    }
-    if (event.key === " ") event.preventDefault();
-  };
-
-  const onAutoplayKeyUp = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key !== " ") return;
-    event.preventDefault();
-    toggleAutoplay();
   };
 
   const rotationState = !carouselInteractive
     ? "static"
     : isRotating
       ? "playing"
-      : autoplayIntent === "paused"
-        ? "paused"
+      : autoplayStopped
+        ? "stopped"
         : "waiting";
-
-  const autoplayStatus =
-    rotationState === "playing"
-      ? "Autoplay is playing."
-      : rotationState === "paused"
-        ? "Autoplay is paused by you."
-        : rotationState === "waiting"
-          ? "Autoplay is ready and will resume when the carousel is in view and not being interacted with."
-          : "Reviews are shown as a static list.";
 
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -122,7 +68,6 @@ export function ReviewCarousel() {
       if (query.matches) {
         setHoverPaused(false);
         setFocusPaused(false);
-        autoplayPointerDown.current = false;
         dragStart.current = null;
         setDragOffset(0);
         setDragging(false);
@@ -190,7 +135,7 @@ export function ReviewCarousel() {
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!carouselInteractive || (event.pointerType === "mouse" && event.button !== 0)) return;
-    setAutoplayIntent("paused");
+    setAutoplayStopped(true);
     dragStart.current = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -236,7 +181,7 @@ export function ReviewCarousel() {
       onBlurCapture={carouselInteractive ? onFocusLeave : undefined}
       onMouseEnter={carouselInteractive ? () => setHoverPaused(true) : undefined}
       onMouseLeave={carouselInteractive ? () => setHoverPaused(false) : undefined}
-      data-autoplay-intent={carouselInteractive ? autoplayIntent : "static"}
+      data-autoplay-stopped={carouselInteractive ? autoplayStopped : undefined}
       data-rotation-state={rotationState}
     >
       <div
@@ -279,30 +224,6 @@ export function ReviewCarousel() {
             >
               <ChevronLeft aria-hidden="true" />
             </button>
-            <button
-              ref={autoplayControlRef}
-              type="button"
-              onPointerDown={onAutoplayPointerDown}
-              onPointerCancel={onAutoplayPointerCancel}
-              onKeyDown={onAutoplayKeyDown}
-              onKeyUp={onAutoplayKeyUp}
-              onClick={toggleAutoplay}
-              aria-label={
-                autoplayIntent === "playing"
-                  ? "Pause review carousel"
-                  : "Play review carousel"
-              }
-              aria-pressed={autoplayIntent === "paused"}
-              aria-describedby="review-carousel-autoplay-status"
-              data-autoplay-intent={autoplayIntent}
-              data-rotation-state={rotationState}
-            >
-              {autoplayIntent === "playing" ? (
-                <Pause aria-hidden="true" />
-              ) : (
-                <Play aria-hidden="true" />
-              )}
-            </button>
             <span>Review {active + 1} of {reviews.length}</span>
             <button
               type="button"
@@ -312,9 +233,6 @@ export function ReviewCarousel() {
               <ChevronRight aria-hidden="true" />
             </button>
           </div>
-          <span id="review-carousel-autoplay-status" className="sr-only">
-            {autoplayStatus}
-          </span>
           <span className="sr-only" aria-live="polite" aria-atomic="true">
             {manualAnnouncement}
           </span>
