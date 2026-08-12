@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+# Fallback only. The prerender step adds the deployment-mode sitemap URL.
